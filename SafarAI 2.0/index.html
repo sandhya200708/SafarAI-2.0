@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>SafarAI 2.0 – Intelligent Urban Mobility & Tourism Planner</title>
+
+  <!-- Google Fonts: Inter + Noto Sans Devanagari for English, Marathi & Hindi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              blue: '#2563EB',
+              'blue-dark': '#1D4ED8',
+              navy: '#0F172A',
+              teal: '#14B8A6',
+              'teal-dark': '#0D9488',
+            },
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans Devanagari', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Leaflet.js CSS & JS (OpenStreetMap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    html, body {
+      overflow-x: hidden;
+      font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    }
+
+    .leaflet-container {
+      font-family: 'Inter', 'Noto Sans Devanagari', sans-serif !important;
+      z-index: 10;
+    }
+    .dark .leaflet-tile-pane {
+      filter: brightness(0.85) contrast(1.05);
+    }
+    .dark .leaflet-popup-content-wrapper,
+    .dark .leaflet-popup-tip {
+      background: #1e293b;
+      color: #f8fafc;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .view-panel {
+      animation: fadeSlide 0.2s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .user-loc-pulse {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #2563EB;
+      border: 3px solid #fff;
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.28);
+    }
+
+    @media (max-width: 767px) {
+      main { padding-bottom: 5.5rem; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-brand-navy dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <button type="button" data-view="planner" class="nav-trigger flex items-center gap-2.5 text-left min-w-0 shrink focus-visible:outline-2 focus-visible:outline-brand-blue rounded-xl">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-brand-blue to-brand-teal flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
+          <i data-lucide="compass" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0 leading-tight">
+          <div class="flex items-center gap-1.5">
+            <span class="font-extrabold text-base sm:text-lg tracking-tight text-brand-navy dark:text-white truncate">SafarAI 2.0</span>
+            <span class="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-blue-100 text-brand-blue dark:bg-blue-900/40 dark:text-blue-300">AWS Demo</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block" data-i18n="tagline">Your Journey, Smarter and Easier.</p>
+        </div>
+      </button>
+
+      <nav class="hidden md:flex items-center gap-1" aria-label="Primary Navigation">
+        <button type="button" data-view="planner" class="desktop-nav-btn nav-trigger px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="map" class="w-4 h-4"></i> <span data-i18n="nav_planner">Planner</span>
+        </button>
+        <button type="button" data-view="explore" class="desktop-nav-btn nav-trigger px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="landmark" class="w-4 h-4"></i> <span data-i18n="nav_explore">Explore</span>
+        </button>
+        <button type="button" data-view="itinerary" class="desktop-nav-btn nav-trigger px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i> <span data-i18n="nav_itinerary">Itinerary</span>
+        </button>
+        <button type="button" data-view="timetable" class="desktop-nav-btn nav-trigger px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="clock" class="w-4 h-4"></i> <span data-i18n="nav_timetable">Bus Timetable</span>
+        </button>
+        <button type="button" data-view="stops" class="desktop-nav-btn nav-trigger px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="map-pin" class="w-4 h-4"></i> <span data-i18n="nav_stops">Stops & Auto</span>
+        </button>
+        <button type="button" data-view="assistant" class="desktop-nav-btn nav-trigger px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> <span data-i18n="nav_assistant">AI Guide</span>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <label for="langSelect" class="sr-only">Language</label>
+        <div class="relative flex items-center">
+          <i data-lucide="languages" class="w-3.5 h-3.5 text-brand-teal absolute left-2.5 pointer-events-none"></i>
+          <select id="langSelect" aria-label="Switch Language" class="pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 cursor-pointer">
+            <option value="en">EN</option>
+            <option value="mr">मराठी</option>
+            <option value="hi">हिंदी</option>
+          </select>
+        </div>
+
+        <button id="themeToggleBtn" type="button" aria-label="Toggle Dark Mode" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        </button>
+
+        <button type="button" data-view="profile" class="nav-trigger p-2 rounded-lg bg-brand-navy dark:bg-brand-blue text-white hover:opacity-90 transition" aria-label="Profile & Saved">
+          <i data-lucide="user" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Transparency Banner -->
+  <div class="bg-gradient-to-r from-blue-50 via-teal-50/60 to-blue-50 dark:from-slate-800/90 dark:via-slate-800 dark:to-slate-800/90 border-b border-blue-100 dark:border-slate-700/80">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-blue-950 dark:text-blue-200">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-brand-blue dark:text-brand-teal shrink-0"></i>
+        <span class="truncate" data-i18n="transparency_banner">Demo MVP for Chhatrapati Sambhajinagar: Transit schedules & fares are clearly labeled Simulated/Estimated.</span>
+      </div>
+      <span class="hidden sm:inline-flex items-center gap-1 font-semibold text-brand-teal-dark dark:text-brand-teal shrink-0">
+        <span class="w-1.5 h-1.5 rounded-full bg-brand-teal"></span> Leaflet + OSRM
+      </span>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+    <!-- VIEW 1: PLANNER -->
+    <section id="view-planner" class="view-panel space-y-5">
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-brand-blue flex items-center justify-center shrink-0">
+            <i data-lucide="bus" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm sm:text-base font-extrabold leading-tight">8 Stops</div>
+            <div class="text-[11px] text-slate-500 truncate">Corridor Hubs</div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-brand-teal flex items-center justify-center shrink-0">
+            <i data-lucide="landmark" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm sm:text-base font-extrabold leading-tight">9 Sites</div>
+            <div class="text-[11px] text-slate-500 truncate">Heritage & Parks</div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-600 flex items-center justify-center shrink-0">
+            <i data-lucide="gauge" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm sm:text-base font-extrabold leading-tight">5-Factor</div>
+            <div class="text-[11px] text-slate-500 truncate">Weighted Score</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-5 lg:sticky lg:top-20 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h1 class="text-lg sm:text-xl font-extrabold text-brand-navy dark:text-white tracking-tight" data-i18n="planner_title">Plan Your Journey</h1>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="planner_subtitle">Chhatrapati Sambhajinagar • Multimodal & Accessible</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-1">Quick:</span>
+            <button type="button" onclick="window.setPlannerDest('bibi')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 hover:text-brand-blue text-[11px] font-semibold transition">Bibi Ka Maqbara</button>
+            <button type="button" onclick="window.setPlannerDest('ellora')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 hover:text-brand-blue text-[11px] font-semibold transition">Ellora Caves</button>
+            <button type="button" onclick="window.setPlannerDest('panchakki')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 hover:text-brand-blue text-[11px] font-semibold transition">Panchakki</button>
+          </div>
+
+          <form id="journeyForm" class="space-y-3.5" novalidate>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <label for="originSelect" class="text-xs font-semibold text-slate-600 dark:text-slate-300" data-i18n="label_origin">Starting Location</label>
+                <button id="useLocationBtn" type="button" class="text-xs font-semibold text-brand-blue dark:text-blue-400 hover:underline flex items-center gap-1">
+                  <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+                  <span data-i18n="btn_current_location">Use My Current Location</span>
+                </button>
+              </div>
+              <div class="relative">
+                <i data-lucide="circle-dot" class="w-4 h-4 text-brand-blue absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <select id="originSelect" class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-blue/40"></select>
+              </div>
+              <p id="geoStatus" class="hidden text-[11px] flex items-center gap-1 mt-1"></p>
+            </div>
+
+            <div class="flex justify-center -my-1.5 relative z-10">
+              <button id="swapBtn" type="button" title="Swap origin and destination" class="w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 shadow-sm hover:border-brand-blue text-slate-600 dark:text-slate-200 flex items-center justify-center transition hover:rotate-180 duration-300">
+                <i data-lucide="arrow-up-down" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="space-y-1">
+              <label for="destSelect" class="text-xs font-semibold text-slate-600 dark:text-slate-300" data-i18n="label_dest">Destination</label>
+              <div class="relative">
+                <i data-lucide="map-pin" class="w-4 h-4 text-brand-teal absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <select id="destSelect" class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-teal/40"></select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="travelDate" class="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1" data-i18n="label_date">Date</label>
+                <input id="travelDate" type="date" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/40" />
+              </div>
+              <div>
+                <label for="travelTime" class="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1" data-i18n="label_time">Time</label>
+                <input id="travelTime" type="time" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/40" />
+              </div>
+            </div>
+
+            <div>
+              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1.5" data-i18n="label_modes">Preferred Modes</span>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="cursor-pointer">
+                  <input type="checkbox" name="mode" value="bus" checked class="peer sr-only" />
+                  <div class="py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 text-center text-xs font-semibold text-slate-600 dark:text-slate-300 peer-checked:bg-blue-50 peer-checked:border-brand-blue peer-checked:text-brand-blue dark:peer-checked:bg-blue-900/30 transition flex items-center justify-center gap-1">
+                    <i data-lucide="bus" class="w-3.5 h-3.5"></i> <span data-i18n="mode_bus">Bus</span>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="checkbox" name="mode" value="auto" checked class="peer sr-only" />
+                  <div class="py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 text-center text-xs font-semibold text-slate-600 dark:text-slate-300 peer-checked:bg-blue-50 peer-checked:border-brand-blue peer-checked:text-brand-blue dark:peer-checked:bg-blue-900/30 transition flex items-center justify-center gap-1">
+                    <i data-lucide="car" class="w-3.5 h-3.5"></i> <span data-i18n="mode_auto">Auto</span>
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="checkbox" name="mode" value="walk" checked class="peer sr-only" />
+                  <div class="py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 text-center text-xs font-semibold text-slate-600 dark:text-slate-300 peer-checked:bg-blue-50 peer-checked:border-brand-blue peer-checked:text-brand-blue dark:peer-checked:bg-blue-900/30 transition flex items-center justify-center gap-1">
+                    <i data-lucide="footprints" class="w-3.5 h-3.5"></i> <span data-i18n="mode_walk">Walk</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <details class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3">
+              <summary class="text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer flex items-center justify-between select-none">
+                <span class="flex items-center gap-1.5"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-brand-teal"></i> <span data-i18n="label_filters">Budget, Walking & Accessibility</span></span>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+              </summary>
+              <div class="mt-3 space-y-3 pt-2 border-t border-slate-200 dark:border-slate-700">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="maxWalk" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1" data-i18n="label_max_walk">Max Walk (km)</label>
+                    <input id="maxWalk" type="number" min="0.5" max="10" step="0.5" value="2.5" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs" />
+                  </div>
+                  <div>
+                    <label for="maxBudget" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1" data-i18n="label_max_budget">Max Budget (₹)</label>
+                    <input id="maxBudget" type="number" min="20" max="2000" step="10" value="500" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input id="accWheelchair" type="checkbox" class="rounded text-brand-teal focus:ring-brand-teal" />
+                    <span data-i18n="acc_wheelchair">Wheelchair user</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input id="accElderly" type="checkbox" class="rounded text-brand-teal focus:ring-brand-teal" />
+                    <span data-i18n="acc_elderly">Elderly friendly</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input id="accMinWalk" type="checkbox" class="rounded text-brand-teal focus:ring-brand-teal" />
+                    <span data-i18n="acc_minwalk">Min. walking</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input id="accFamily" type="checkbox" class="rounded text-brand-teal focus:ring-brand-teal" />
+                    <span data-i18n="acc_family">Family w/ kids</span>
+                  </label>
+                </div>
+              </div>
+            </details>
+
+            <button id="findRouteBtn" type="submit" class="w-full py-3 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white font-bold text-sm shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 transition active:scale-[0.99]">
+              <i data-lucide="route" class="w-4 h-4"></i>
+              <span data-i18n="btn_find_route">Find My Route</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="map-pinned" class="w-4 h-4 text-brand-teal"></i>
+              <span class="text-sm font-bold" data-i18n="map_title">Live Interactive Map</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px]">
+              <button type="button" data-map-filter="all" class="map-filter-btn px-2.5 py-1 rounded-full font-semibold bg-brand-navy text-white dark:bg-brand-blue" data-i18n="filter_all">All</button>
+              <button type="button" data-map-filter="stops" class="map-filter-btn px-2.5 py-1 rounded-full font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" data-i18n="filter_stops">Stops</button>
+              <button type="button" data-map-filter="places" class="map-filter-btn px-2.5 py-1 rounded-full font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" data-i18n="filter_places">Attractions</button>
+            </div>
+          </div>
+
+          <div id="mainMap" class="w-full h-[320px] sm:h-[420px] lg:h-[460px]"></div>
+
+          <!-- Real Road Directions & Nearby Bus Stops Panel -->
+          <div id="mapDirectionsPanel" class="hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="osrmSummary" class="text-xs sm:text-sm font-extrabold text-brand-blue dark:text-blue-400">Calculating road route...</span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 text-[10px] font-bold">Real Road Path (OSRM)</span>
+              </div>
+              <button type="button" id="toggleStepsBtn" class="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-brand-blue shrink-0">Hide Steps</button>
+            </div>
+
+            <!-- Nearby Bus Stops near Pickup -->
+            <div id="pickupNearbyStopsBox" class="p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200/70 dark:border-amber-800/50 space-y-2">
+              <div class="text-[11px] font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                <i data-lucide="bus-front" class="w-3.5 h-3.5"></i>
+                <span>Nearest Bus Stops to Your Pickup Location</span>
+              </div>
+              <div id="pickupNearbyStopsList" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Scrollable Turn-by-turn Steps -->
+            <ol id="osrmStepsList" class="max-h-40 overflow-y-auto pr-2 pb-1 space-y-1.5 text-xs divide-y divide-slate-100 dark:divide-slate-800"></ol>
+          </div>
+
+          <div class="px-4 py-2 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-brand-blue"></span> <span data-i18n="legend_origin">Origin</span></span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> <span data-i18n="legend_dest">Destination</span></span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> <span data-i18n="legend_stop">Bus Stop</span></span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-brand-teal"></span> <span data-i18n="legend_place">Attraction</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="routesResultSection" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-brand-navy dark:text-white" data-i18n="results_title">Route Recommendations</h2>
+            <p id="resultsMeta" class="text-xs text-slate-500 dark:text-slate-400"></p>
+          </div>
+          <span class="text-[11px] px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 font-semibold flex items-center gap-1">
+            <i data-lucide="info" class="w-3 h-3"></i>
+            <span data-i18n="badge_simulated">Simulated / Estimated Data</span>
+          </span>
+        </div>
+        <div id="routeCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+              <i data-lucide="bus-front" class="w-4 h-4 text-amber-500"></i>
+              <span data-i18n="nearby_stops_title">Nearby Transport Stops</span>
+            </h3>
+            <span class="text-[11px] text-slate-400">Chhatrapati Sambhajinagar</span>
+          </div>
+          <div id="nearbyStopsList" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-brand-teal"></i>
+              <span data-i18n="popular_places_title">Popular Destinations</span>
+            </h3>
+            <button type="button" data-view="explore" class="nav-trigger text-xs font-semibold text-brand-blue hover:underline" data-i18n="view_all">View all</button>
+          </div>
+          <div id="popularPlacesStrip" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: EXPLORE -->
+    <section id="view-explore" class="view-panel hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-brand-navy dark:text-white" data-i18n="explore_title">Explore Chhatrapati Sambhajinagar</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400" data-i18n="explore_subtitle">UNESCO heritage sites, forts, gardens & hidden gems with transit info.</p>
+        </div>
+        <button type="button" data-view="itinerary" class="nav-trigger px-4 py-2 rounded-xl bg-brand-teal hover:bg-brand-teal-dark text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
+          <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+          <span data-i18n="btn_view_itinerary">My Itinerary</span>
+          <span id="itineraryBadgeCount" class="px-1.5 py-0.5 rounded-full bg-white/25 text-[11px]">0</span>
+        </button>
+      </div>
+      <div id="exploreCategoryPills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="exploreGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+    </section>
+
+    <!-- VIEW 3: ITINERARY -->
+    <section id="view-itinerary" class="view-panel hidden space-y-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="text-xl font-extrabold text-brand-navy dark:text-white" data-i18n="itinerary_title">Smart Itinerary Optimizer</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400" data-i18n="itinerary_subtitle">Nearest-neighbor distance sequencing across your selected attractions.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-900/30 text-brand-teal-dark dark:text-teal-300 text-xs font-semibold">Deterministic Optimizer</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1" data-i18n="label_duration">Duration</label>
+            <select id="itinDuration" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+              <option value="1">1-Day Quick Tour</option>
+              <option value="2">2-Day Explorer</option>
+              <option value="custom">Custom Pace</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1" data-i18n="label_itin_budget">Budget (₹)</label>
+            <input id="itinBudget" type="number" value="1200" min="200" step="100" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+          </div>
+          <div class="flex items-end">
+            <button id="generateItinBtn" type="button" class="w-full py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white text-sm font-bold flex items-center justify-center gap-2 transition">
+              <i data-lucide="wand-2" class="w-4 h-4"></i> <span data-i18n="btn_optimize">Optimize Order</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3">
+          <h3 class="font-bold text-sm sm:text-base flex items-center justify-between">
+            <span data-i18n="itin_plan_heading">Your Sequenced Plan</span>
+            <button id="clearItinBtn" type="button" class="text-xs font-semibold text-rose-500 hover:underline">Clear</button>
+          </h3>
+          <div id="itineraryTimeline" class="space-y-3"></div>
+        </div>
+        <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
+          <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 font-bold text-sm">Itinerary Route Map</div>
+          <div id="itineraryMap" class="w-full h-[320px] lg:h-full min-h-[300px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: BUS TIMETABLE -->
+    <section id="view-timetable" class="view-panel hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-brand-navy dark:text-white" data-i18n="timetable_title">Bus Timetable</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400" data-i18n="timetable_subtitle">City Bus & MSRTC schedules across Chhatrapati Sambhajinagar (Simulated Demo Data).</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 text-xs font-bold self-start sm:self-auto">Simulated Schedule</span>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="timetableSearch" type="text" placeholder="Search route, stop, or bus number..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/40" />
+        </div>
+        <div id="timetableFilters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm min-w-[680px]">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <tr>
+                <th class="px-4 py-3 font-bold">Bus No.</th>
+                <th class="px-4 py-3 font-bold">Route</th>
+                <th class="px-4 py-3 font-bold">Category</th>
+                <th class="px-4 py-3 font-bold">First – Last</th>
+                <th class="px-4 py-3 font-bold">Frequency</th>
+                <th class="px-4 py-3 font-bold">Est. Fare</th>
+                <th class="px-4 py-3 font-bold">Status</th>
+              </tr>
+            </thead>
+            <tbody id="timetableBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4B: BUS STOPS & AUTO STANDS -->
+    <section id="view-stops" class="view-panel hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-brand-navy dark:text-white" data-i18n="stops_title">Bus Stops & Auto Stands</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400" data-i18n="stops_subtitle">Directory of city bus stops and auto-rickshaw stands across Chhatrapati Sambhajinagar.</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-xs font-bold self-start sm:self-auto">Demo Directory</span>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="stopsSearch" type="text" placeholder="Search bus stop, auto stand, or facility..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/40" />
+        </div>
+        <div id="stopsFilters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+      </div>
+
+      <div id="busStopsSection" class="space-y-3">
+        <h2 class="text-base font-extrabold text-brand-navy dark:text-white flex items-center gap-2">
+          <i data-lucide="bus-front" class="w-4 h-4 text-amber-500"></i>
+          <span>Bus Stops</span>
+        </h2>
+        <div id="busStopsDirectory" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <div id="autoStandsSection" class="space-y-3 pt-2">
+        <h2 class="text-base font-extrabold text-brand-navy dark:text-white flex items-center gap-2">
+          <i data-lucide="car" class="w-4 h-4 text-brand-teal"></i>
+          <span>Auto-Rickshaw Stands</span>
+        </h2>
+        <div id="autoStandsDirectory" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: AI ASSISTANT -->
+    <section id="view-assistant" class="view-panel hidden">
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col h-[540px] sm:h-[600px]">
+        <div class="px-4 py-3 bg-gradient-to-r from-brand-navy to-brand-blue text-white flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+              <i data-lucide="sparkles" class="w-5 h-5 text-brand-teal"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-sm sm:text-base leading-tight">SafarAI Grounded Guide</h2>
+              <p class="text-[11px] text-blue-100">Explains verified app data only • Never invents bus times</p>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold">Gemini-Ready</span>
+        </div>
+
+        <div class="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex gap-2 overflow-x-auto no-scrollbar">
+          <button type="button" class="ai-prompt-chip shrink-0 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-blue text-xs font-medium">Cheapest way to Bibi Ka Maqbara?</button>
+          <button type="button" class="ai-prompt-chip shrink-0 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-blue text-xs font-medium">Bus timetable for Ellora Caves</button>
+          <button type="button" class="ai-prompt-chip shrink-0 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-blue text-xs font-medium">1-day heritage itinerary</button>
+          <button type="button" class="ai-prompt-chip shrink-0 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-blue text-xs font-medium">Compare Ellora vs Ajanta travel</button>
+        </div>
+
+        <div id="chatLog" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+
+        <form id="chatForm" class="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex gap-2">
+          <input id="chatInput" type="text" placeholder="Ask about routes, fares, timetables, or attractions..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/40" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white font-bold text-sm flex items-center gap-1.5">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW 6: PROFILE -->
+    <section id="view-profile" class="view-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-brand-blue/10 text-brand-blue flex items-center justify-center font-extrabold text-lg">SA</div>
+            <div>
+              <h2 class="font-extrabold text-base">SafarAI Explorer</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Chhatrapati Sambhajinagar Demo</p>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+            <div class="font-bold uppercase tracking-wider text-slate-500">Emergency Contacts (India)</div>
+            <div class="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800"><span>Emergency / Police</span><strong class="text-brand-blue">112</strong></div>
+            <div class="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800"><span>Ambulance</span><strong class="text-rose-500">108</strong></div>
+            <div class="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800"><span>Tourist Helpline</span><strong class="text-brand-teal">1800-11-1363</strong></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-2 space-y-5">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
+            <h3 class="font-bold text-base mb-3 flex items-center gap-2"><i data-lucide="bookmark" class="w-4 h-4 text-brand-blue"></i> Saved Places & Favourite Routes</h3>
+            <div id="savedList" class="space-y-2 text-sm"></div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
+            <h3 class="font-bold text-base mb-3 flex items-center gap-2"><i data-lucide="history" class="w-4 h-4 text-brand-teal"></i> Recent Searches</h3>
+            <div id="recentSearchesList" class="space-y-2 text-sm"></div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
+            <h3 class="font-bold text-base mb-2">Feedback</h3>
+            <form id="feedbackForm" class="flex flex-col sm:flex-row gap-2">
+              <input id="feedbackInput" type="text" required placeholder="Share feedback on SafarAI 2.0..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-brand-navy dark:bg-brand-blue text-white text-sm font-bold">Submit</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-1 py-1.5 flex items-center justify-around" aria-label="Mobile Navigation">
+    <button type="button" data-view="planner" class="mobile-nav-btn nav-trigger flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="map" class="w-5 h-5"></i><span data-i18n="nav_planner">Planner</span>
+    </button>
+    <button type="button" data-view="explore" class="mobile-nav-btn nav-trigger flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="landmark" class="w-5 h-5"></i><span data-i18n="nav_explore">Explore</span>
+    </button>
+    <button type="button" data-view="itinerary" class="mobile-nav-btn nav-trigger flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="calendar-days" class="w-5 h-5"></i><span data-i18n="nav_itinerary">Itinerary</span>
+    </button>
+    <button type="button" data-view="timetable" class="mobile-nav-btn nav-trigger flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="clock" class="w-5 h-5"></i><span data-i18n="nav_timetable_short">Timetable</span>
+    </button>
+    <button type="button" data-view="stops" class="mobile-nav-btn nav-trigger flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="map-pin" class="w-5 h-5"></i><span data-i18n="nav_stops_short">Stops</span>
+    </button>
+    <button type="button" data-view="assistant" class="mobile-nav-btn nav-trigger flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="sparkles" class="w-5 h-5"></i><span data-i18n="nav_assistant_short">AI</span>
+    </button>
+  </nav>
+
+  <div id="toastBox" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const I18N = {
+      en: {
+        tagline: 'Your Journey, Smarter and Easier.',
+        nav_planner: 'Planner', nav_explore: 'Explore', nav_itinerary: 'Itinerary',
+        nav_timetable: 'Bus Timetable', nav_timetable_short: 'Timetable',
+        nav_stops: 'Stops & Auto', nav_stops_short: 'Stops',
+        nav_assistant: 'AI Guide', nav_assistant_short: 'AI',
+        transparency_banner: 'Demo MVP for Chhatrapati Sambhajinagar: Transit schedules & fares are clearly labeled Simulated/Estimated.',
+        planner_title: 'Plan Your Journey', planner_subtitle: 'Chhatrapati Sambhajinagar • Multimodal & Accessible',
+        label_origin: 'Starting Location', btn_current_location: 'Use My Current Location', label_dest: 'Destination',
+        label_date: 'Date', label_time: 'Time', label_modes: 'Preferred Modes',
+        mode_bus: 'Bus', mode_auto: 'Auto', mode_walk: 'Walk',
+        label_filters: 'Budget, Walking & Accessibility', label_max_walk: 'Max Walk (km)', label_max_budget: 'Max Budget (₹)',
+        acc_wheelchair: 'Wheelchair user', acc_elderly: 'Elderly friendly', acc_minwalk: 'Min. walking', acc_family: 'Family w/ kids',
+        btn_find_route: 'Find My Route', map_title: 'Live Interactive Map',
+        filter_all: 'All', filter_stops: 'Stops', filter_places: 'Attractions',
+        legend_origin: 'Origin', legend_dest: 'Destination', legend_stop: 'Bus Stop', legend_place: 'Attraction',
+        results_title: 'Route Recommendations', badge_simulated: 'Simulated / Estimated Data',
+        nearby_stops_title: 'Nearby Transport Stops', popular_places_title: 'Popular Destinations', view_all: 'View all',
+        explore_title: 'Explore Chhatrapati Sambhajinagar', explore_subtitle: 'UNESCO heritage sites, forts, gardens & hidden gems with transit info.',
+        btn_view_itinerary: 'My Itinerary', itinerary_title: 'Smart Itinerary Optimizer',
+        itinerary_subtitle: 'Nearest-neighbor distance sequencing across your selected attractions.',
+        label_duration: 'Duration', label_itin_budget: 'Budget (₹)', btn_optimize: 'Optimize Order', itin_plan_heading: 'Your Sequenced Plan',
+        timetable_title: 'Bus Timetable', timetable_subtitle: 'City Bus & MSRTC schedules across Chhatrapati Sambhajinagar (Simulated Demo Data).',
+        stops_title: 'Bus Stops & Auto Stands', stops_subtitle: 'Directory of city bus stops and auto-rickshaw stands across Chhatrapati Sambhajinagar.',
+      },
+      mr: {
+        tagline: 'तुमचा प्रवास, अधिक स्मार्ट आणि सोपा.',
+        nav_planner: 'नियोजक', nav_explore: 'पर्यटन स्थळे', nav_itinerary: 'वेळापत्रक',
+        nav_timetable: 'बस वेळापत्रक', nav_timetable_short: 'बस वेळ',
+        nav_stops: 'थांबे व रिक्षा', nav_stops_short: 'थांबे',
+        nav_assistant: 'एआय मार्गदर्शक', nav_assistant_short: 'एआय',
+        transparency_banner: 'डेमो आवृत्ती (छत्रपती संभाजीनगर): वेळापत्रक व भाडे "अंदाजे/सिम्युलेटेड" म्हणून स्पष्ट दाखवले आहे.',
+        planner_title: 'प्रवासाचे नियोजन करा', planner_subtitle: 'छत्रपती संभाजीनगर • सर्वसमावेशक वाहतूक',
+        label_origin: 'सुरुवातीचे स्थान', btn_current_location: 'सध्याचे स्थान वापरा', label_dest: 'गंतव्य स्थान',
+        label_date: 'दिनांक', label_time: 'वेळ', label_modes: 'पसंतीची साधने',
+        mode_bus: 'बस', mode_auto: 'रिक्षा', mode_walk: 'चालणे',
+        label_filters: 'बजेट, चालणे आणि सुलभता', label_max_walk: 'कमाल चालणे (किमी)', label_max_budget: 'कमाल बजेट (₹)',
+        acc_wheelchair: 'व्हीलचेअर वापरकर्ता', acc_elderly: 'ज्येष्ठ नागरिक', acc_minwalk: 'कमी चालणे', acc_family: 'लहान मुलांसह कुटुंब',
+        btn_find_route: 'माझा मार्ग शोधा', map_title: 'थेट परस्परसंवादी नकाशा',
+        filter_all: 'सर्व', filter_stops: 'थांबे', filter_places: 'स्थळे',
+        legend_origin: 'सुरुवात', legend_dest: 'गंतव्य', legend_stop: 'बस थांबा', legend_place: 'पर्यटन स्थळ',
+        results_title: 'शिफारस केलेले मार्ग', badge_simulated: 'अंदाजे / सिम्युलेटेड माहिती',
+        nearby_stops_title: 'जवळचे बस थांबे', popular_places_title: 'जवळची पर्यटन स्थळे', view_all: 'सर्व पहा',
+        explore_title: 'छत्रपती संभाजीनगर एक्सप्लोर करा', explore_subtitle: 'जागतिक वारसा स्थळे, किल्ले आणि बागा — वाहतूक माहितीसह.',
+        btn_view_itinerary: 'माझे वेळापत्रक', itinerary_title: 'स्मार्ट पर्यटन वेळापत्रक',
+        itinerary_subtitle: 'अंतरानुसार निवडलेल्या स्थळांचा सर्वोत्तम क्रम.',
+        label_duration: 'कालावधी', label_itin_budget: 'बजेट (₹)', btn_optimize: 'क्रम लावा', itin_plan_heading: 'तुमची नियोजित योजना',
+        timetable_title: 'बस वेळापत्रक', timetable_subtitle: 'छत्रपती संभाजीनगर सिटी बस व MSRTC वेळापत्रक (सिम्युलेटेड डेमो डेटा).',
+        stops_title: 'बस थांबे आणि रिक्षा स्टँड', stops_subtitle: 'छत्रपती संभाजीनगरमधील बस थांबे आणि रिक्षा स्टँडची यादी.',
+      },
+      hi: {
+        tagline: 'आपकी यात्रा, अधिक स्मार्ट और आसान।',
+        nav_planner: 'प्लानर', nav_explore: 'घूमें', nav_itinerary: 'यात्रा-योजना',
+        nav_timetable: 'बस समय-सारणी', nav_timetable_short: 'बस समय',
+        nav_stops: 'स्टॉप व ऑटो', nav_stops_short: 'स्टॉप',
+        nav_assistant: 'एआई गाइड', nav_assistant_short: 'एआई',
+        transparency_banner: 'डेमो एमवीपी (छत्रपति संभाजीनगर): समय-सारणी और किराया स्पष्ट रूप से सिम्युलेटेड/अनुमानित दर्शाए गए हैं।',
+        planner_title: 'अपनी यात्रा की योजना बनाएं', planner_subtitle: 'छत्रपति संभाजीनगर • मल्टी-मॉडल और सुलभ',
+        label_origin: 'शुरुआती स्थान', btn_current_location: 'वर्तमान स्थान उपयोग करें', label_dest: 'गंतव्य स्थान',
+        label_date: 'तारीख', label_time: 'समय', label_modes: 'पसंदीदा साधन',
+        mode_bus: 'बस', mode_auto: 'ऑटो', mode_walk: 'पैदल',
+        label_filters: 'बजट, पैदल दूरी और सुगम्यता', label_max_walk: 'अधिकतम पैदल (किमी)', label_max_budget: 'अधिकतम बजट (₹)',
+        acc_wheelchair: 'व्हीलचेयर उपयोगकर्ता', acc_elderly: 'बुज़ुर्गों के अनुकूल', acc_minwalk: 'कम पैदल चलना', acc_family: 'बच्चों के साथ परिवार',
+        btn_find_route: 'मेरा मार्ग खोजें', map_title: 'लाइव इंटरैक्टिव मैप',
+        filter_all: 'सभी', filter_stops: 'स्टॉप', filter_places: 'स्थल',
+        legend_origin: 'शुरुआत', legend_dest: 'गंतव्य', legend_stop: 'बस स्टॉप', legend_place: 'पर्यटन स्थल',
+        results_title: 'सुझाए गए मार्ग', badge_simulated: 'सिम्युलेटेड / अनुमानित डेटा',
+        nearby_stops_title: 'नज़दीकी बस स्टॉप', popular_places_title: 'लोकप्रिय गंतव्य', view_all: 'सभी देखें',
+        explore_title: 'छत्रपति संभाजीनगर एक्सप्लोर करें', explore_subtitle: 'यूनेस्को धरोहर स्थल, किले, उद्यान और परिवहन जानकारी।',
+        btn_view_itinerary: 'मेरी योजना', itinerary_title: 'स्मार्ट यात्रा-योजना ऑप्टिमाइज़र',
+        itinerary_subtitle: 'दूरी के आधार पर चुने गए स्थलों का सर्वोत्तम क्रम।',
+        label_duration: 'अवधि', label_itin_budget: 'बजट (₹)', btn_optimize: 'क्रम तय करें', itin_plan_heading: 'आपकी तय योजना',
+        timetable_title: 'बस समय-सारणी', timetable_subtitle: 'छत्रपति संभाजीनगर सिटी बस और MSRTC समय-सारणी (सिम्युलेटेड डेमो डेटा)।',
+        stops_title: 'बस स्टॉप और ऑटो स्टैंड', stops_subtitle: 'छत्रपति संभाजीनगर में बस स्टॉप और ऑटो-रिक्शा स्टैंड की सूची।',
+      },
+    };
+
+    const STOPS = [
+      { id: 'cbs', name: 'CBS Bus Stand', mr: 'सीबीएस बस स्थानक', hi: 'सीबीएस बस स्टैंड', lat: 19.8775, lng: 75.3292, facilities: 'Seating, Shelter, Enquiry', wheelchair: 'Verified' },
+      { id: 'rly', name: 'Aurangabad Railway Station', mr: 'रेल्वे स्थानक', hi: 'रेलवे स्टेशन', lat: 19.8602, lng: 75.3114, facilities: 'Ramp, Lift (PF1), Waiting Hall', wheelchair: 'Verified' },
+      { id: 'kranti', name: 'Kranti Chowk', mr: 'क्रांती चौक', hi: 'क्रांति चौक', lat: 19.8732, lng: 75.3270, facilities: 'Auto Stand, Pedestrian Signal', wheelchair: 'Community Reported' },
+      { id: 'paithan', name: 'Paithan Gate', mr: 'पैठण गेट', hi: 'पैठन गेट', lat: 19.8828, lng: 75.3249, facilities: 'Market Hub, Auto Stand', wheelchair: 'Unverified' },
+      { id: 'cidco', name: 'CIDCO Cannaught Place', mr: 'सिडको कॅनॉट प्लेस', hi: 'सिडको कनॉट प्लेस', lat: 19.8768, lng: 75.3679, facilities: 'Wide Footpath, Bus Shelter', wheelchair: 'Community Reported' },
+      { id: 'prozone', name: 'Prozone Mall Stop', mr: 'प्रोझोन मॉल थांबा', hi: 'प्रोज़ोन मॉल स्टॉप', lat: 19.8764, lng: 75.3742, facilities: 'Level Entry, Parking', wheelchair: 'Verified' },
+      { id: 'airport', name: 'Airport (IXU)', mr: 'विमानतळ (IXU)', hi: 'हवाई अड्डा (IXU)', lat: 19.8635, lng: 75.3982, facilities: 'Step-free Terminal, Wheelchair Assist', wheelchair: 'Verified' },
+      { id: 'bamu', name: 'Dr. BAMU University Gate', mr: 'डॉ. बाबासाहेब आंबेडकर विद्यापीठ', hi: 'डॉ. बीएएमयू विश्वविद्यालय गेट', lat: 19.9035, lng: 75.3125, facilities: 'Student Bus Stop, Shaded Path', wheelchair: 'Community Reported' },
+    ];
+
+    const ATTRACTIONS = [
+      { id: 'bibi', name: 'Bibi Ka Maqbara', mr: 'बीबी का मकबरा', hi: 'बीबी का मक़बरा', category: 'Historical', lat: 19.9015, lng: 75.3202, descEn: '17th-century Mughal mausoleum known as the "Taj of the Deccan" with landscaped gardens.', descMr: 'दख्खनचा ताजमहल म्हणून ओळखले जाणारे १७ व्या शतकातील प्रसिद्ध मकबरा.', descHi: 'दक्कन का ताजमहल कहा जाने वाला 17वीं सदी का मक़बरा।', duration: '1.5–2 hrs', fee: '₹25 • Verified', hours: '8:00 AM – 8:00 PM', wheelchair: 'Community Reported', gradient: 'from-amber-500 to-orange-600' },
+      { id: 'ellora', name: 'Ellora Caves', mr: 'वेरूळ लेणी', hi: 'एलोरा गुफाएं', category: 'Historical', lat: 20.0268, lng: 75.1791, descEn: 'UNESCO World Heritage rock-cut temple complex featuring the monolithic Kailasa Temple.', descMr: 'युनेस्को जागतिक वारसा स्थळ — अखंड कातळात कोरलेले कैलास मंदिर.', descHi: 'यूनेस्को विश्व धरोहर स्थल — कैलास मंदिर के लिए प्रसिद्ध।', duration: '3–4 hrs', fee: '₹40 • Verified', hours: '6:00 AM – 6:00 PM', wheelchair: 'Verified', gradient: 'from-orange-600 to-rose-600' },
+      { id: 'ajanta', name: 'Ajanta Caves', mr: 'अजिंठा लेणी', hi: 'अजंता गुफाएं', category: 'Historical', lat: 20.5519, lng: 75.7033, descEn: 'UNESCO site famous for ancient Buddhist murals and rock-cut caves (~100 km away).', descMr: 'प्राचीन बौद्ध भित्तिचित्रांसाठी जगप्रसिद्ध युनेस्को वारसा स्थळ.', descHi: 'प्राचीन बौद्ध चित्रकला के लिए प्रसिद्ध यूनेस्को स्थल।', duration: '4–5 hrs', fee: '₹40 • Verified', hours: '9:00 AM – 5:00 PM', wheelchair: 'Unverified', gradient: 'from-emerald-600 to-teal-700' },
+      { id: 'daulatabad', name: 'Daulatabad Fort', mr: 'दौलताबाद किल्ला', hi: 'दौलताबाद क़िला', category: 'Historical', lat: 19.9428, lng: 75.2133, descEn: 'Formidable hilltop citadel with Chand Minar, moat, and panoramic valley views.', descMr: 'चाँद मिनार आणि अभेद्य तटबंदीसाठी प्रसिद्ध ऐतिहासिक गिरिदुर्ग.', descHi: 'चाँद मीनार और घाटी के दृश्यों वाला ऐतिहासिक पहाड़ी क़िला।', duration: '2–3 hrs', fee: '₹25 • Verified', hours: '6:00 AM – 6:00 PM', wheelchair: 'Unverified', gradient: 'from-stone-600 to-amber-700' },
+      { id: 'panchakki', name: 'Panchakki', mr: 'पाणचक्की', hi: 'पनचक्की', category: 'Hidden Gems', lat: 19.8886, lng: 75.3168, descEn: '17th-century water mill engineering marvel powered by an underground aqueduct.', descMr: 'भूमीगत जलवाहिनीवर चालणारे १७ व्या शतकातील ऐतिहासिक जलचक्की तंत्रज्ञान.', descHi: 'भूमिगत जलधारा से चलने वाली 17वीं सदी की जलचक्की।', duration: '45–60 min', fee: '₹5–₹10 • Estimated', hours: '6:00 AM – 9:00 PM', wheelchair: 'Unverified', gradient: 'from-cyan-600 to-blue-700' },
+      { id: 'grishneshwar', name: 'Grishneshwar Temple', mr: 'घृष्णेश्वर मंदिर', hi: 'घृष्णेश्वर मंदिर', category: 'Religious', lat: 20.0249, lng: 75.1695, descEn: 'Sacred 12th Jyotirlinga shrine located close to Ellora Caves.', descMr: 'बारा ज्योतिर्लिंगांपैकी एक पवित्र तीर्थक्षेत्र (वेरूळजवळ).', descHi: 'एलोरा के पास स्थित पवित्र 12वाँ ज्योतिर्लिंग मंदिर।', duration: '45–60 min', fee: 'Free • Verified', hours: '5:30 AM – 9:30 PM', wheelchair: 'Community Reported', gradient: 'from-rose-500 to-amber-600' },
+      { id: 'siddharth', name: 'Siddharth Garden & Zoo', mr: 'सिद्धार्थ उद्यान आणि प्राणीसंग्रहालय', hi: 'सिद्धार्थ गार्डन और चिड़ियाघर', category: 'Nature & Gardens', lat: 19.8824, lng: 75.3198, descEn: 'Lush family park and zoo near CBS Bus Stand with shaded walkways.', descMr: 'सीबीएस बस स्थानकाजवळील निसर्गरम्य उद्यान आणि प्राणीसंग्रहालय.', descHi: 'सीबीएस बस स्टैंड के पास परिवार के अनुकूल उद्यान।', duration: '1.5–2 hrs', fee: '₹20–₹50 • Estimated', hours: '9:00 AM – 6:30 PM', wheelchair: 'Community Reported', gradient: 'from-green-500 to-emerald-700' },
+      { id: 'museum', name: 'Chhatrapati Shivaji Maharaj Museum', mr: 'छत्रपती शिवाजी महाराज संग्रहालय', hi: 'छत्रपति शिवाजी महाराज संग्रहालय', category: 'Museums', lat: 19.8935, lng: 75.3245, descEn: 'Regional museum showcasing Maratha armor, coins, manuscripts, and heritage artifacts.', descMr: 'मराठा इतिहास, शस्त्रास्त्रे, नाणी आणि दुर्मिळ वस्तूंचे संग्रहालय.', descHi: 'मराठा इतिहास, शस्त्र और सिक्कों का संग्रहालय।', duration: '1 hr', fee: '₹10–₹20 • Estimated', hours: '10:30 AM – 5:30 PM', wheelchair: 'Unverified', gradient: 'from-indigo-600 to-slate-800' },
+      { id: 'jayakwadi', name: 'Jayakwadi Dam', mr: 'जायकवाडी धरण', hi: 'जायकवाड़ी बांध', category: 'Nature & Gardens', lat: 19.4847, lng: 75.3702, descEn: 'Massive earthen dam and bird sanctuary near Paithan (~45 km south).', descMr: 'पैठणजवळील विशाल धरण आणि पक्षी अभयारण्य.', descHi: 'पैठन के पास विशाल बांध और पक्षी अभयारण्य।', duration: '2–3 hrs', fee: 'Free • Verified', hours: '6:00 AM – 7:00 PM', wheelchair: 'Unverified', gradient: 'from-sky-500 to-blue-700' },
+    ];
+
+    const BUS_TIMETABLE = [
+      { no: 'CS-101', route: 'CBS Bus Stand ↔ Railway Station', category: 'City Bus', timing: '05:30 AM – 10:30 PM', freq: 'Every 15 min', fare: '₹10 – ₹15', status: 'Simulated' },
+      { no: 'CS-104', route: 'CBS Bus Stand ↔ Bibi Ka Maqbara (via BAMU)', category: 'City Bus', timing: '06:00 AM – 09:00 PM', freq: 'Every 20 min', fare: '₹15 – ₹20', status: 'Simulated' },
+      { no: 'CS-202', route: 'Kranti Chowk ↔ CIDCO ↔ Prozone Mall', category: 'City Bus', timing: '06:15 AM – 10:00 PM', freq: 'Every 15 min', fare: '₹10 – ₹25', status: 'Simulated' },
+      { no: 'CS-305', route: 'Railway Station ↔ Airport (IXU)', category: 'Airport', timing: '05:00 AM – 09:30 PM', freq: 'Every 30 min', fare: '₹30 – ₹45', status: 'Estimated' },
+      { no: 'MS-EL1', route: 'CBS Bus Stand ↔ Daulatabad ↔ Ellora Caves', category: 'MSRTC', timing: '06:00 AM – 07:30 PM', freq: 'Every 30 min', fare: '₹40 – ₹60', status: 'Simulated' },
+      { no: 'MS-AJ1', route: 'CBS Bus Stand ↔ Ajanta Caves', category: 'MSRTC', timing: '06:30 AM – 05:30 PM', freq: 'Every 45 min', fare: '₹110 – ₹150', status: 'Estimated' },
+      { no: 'MS-PK1', route: 'CBS Bus Stand ↔ Paithan (Jayakwadi Dam)', category: 'MSRTC', timing: '06:00 AM – 08:00 PM', freq: 'Every 30 min', fare: '₹60 – ₹80', status: 'Simulated' },
+    ];
+
+    const AUTO_STANDS = [
+      { id: 'auto-cbs', name: 'CBS Bus Stand Auto Point', mr: 'सीबीएस रिक्षा स्टँड', hi: 'सीबीएस ऑटो स्टैंड', area: 'Central Bus Stand', landmark: 'Main Exit Gate', hours: '24×7 (Est.)', fareNote: 'Meter / ₹30+ base', status: 'Estimated' },
+      { id: 'auto-rly', name: 'Railway Station Auto Stand', mr: 'रेल्वे स्थानक रिक्षा स्टँड', hi: 'रेलवे स्टेशन ऑटो स्टैंड', area: 'Station Road', landmark: 'Platform 1 Exit', hours: '24×7 (Est.)', fareNote: 'Prepaid / ₹30+ base', status: 'Community Reported' },
+      { id: 'auto-kranti', name: 'Kranti Chowk Auto Stand', mr: 'क्रांती चौक रिक्षा स्टँड', hi: 'क्रांति चौक ऑटो स्टैंड', area: 'Kranti Chowk', landmark: 'Flyover Corner', hours: '06:00 AM – 11:30 PM', fareNote: 'Share & Direct', status: 'Simulated' },
+      { id: 'auto-paithan', name: 'Paithan Gate Auto Stand', mr: 'पैठण गेट रिक्षा स्टँड', hi: 'पैठन गेट ऑटो स्टैंड', area: 'Paithan Gate Market', landmark: 'Old Gate Arch', hours: '07:00 AM – 10:30 PM', fareNote: 'Share ₹10–₹20', status: 'Simulated' },
+      { id: 'auto-cidco', name: 'CIDCO Cannaught Auto Stand', mr: 'सिडको कॅनॉट रिक्षा स्टँड', hi: 'सिडको कनॉट ऑटो स्टैंड', area: 'CIDCO N-5', landmark: 'Cannaught Place Circle', hours: '06:30 AM – 11:00 PM', fareNote: 'Meter / Direct', status: 'Estimated' },
+      { id: 'auto-prozone', name: 'Prozone Mall Auto Stand', mr: 'प्रोझोन मॉल रिक्षा स्टँड', hi: 'प्रोज़ोन मॉल ऑटो स्टैंड', area: 'Chikalthana MIDC', landmark: 'Main Mall Gate', hours: '10:00 AM – 10:30 PM', fareNote: 'Direct Auto', status: 'Community Reported' },
+      { id: 'auto-airport', name: 'Airport (IXU) Auto Stand', mr: 'विमानतळ रिक्षा स्टँड', hi: 'हवाई अड्डा ऑटो स्टैंड', area: 'Chikalthana Airport', landmark: 'Arrival Gate', hours: 'Flight Hours', fareNote: 'Fixed / Meter', status: 'Verified' },
+      { id: 'auto-bamu', name: 'Dr. BAMU Gate Auto Stand', mr: 'विद्यापीठ गेट रिक्षा स्टँड', hi: 'बीएएमयू गेट ऑटो स्टैंड', area: 'University Road', landmark: 'Main University Gate', hours: '06:30 AM – 09:30 PM', fareNote: 'Share ₹10–₹15', status: 'Simulated' },
+    ];
+
+    const state = {
+      lang: ['en', 'mr', 'hi'].includes(localStorage.getItem('safarai_lang')) ? localStorage.getItem('safarai_lang') : 'en',
+      theme: localStorage.getItem('safarai_theme') || 'light',
+      userCoords: null,
+      selectedCategory: 'All',
+      timetableFilter: 'All',
+      timetableQuery: '',
+      stopsFilter: 'All',
+      stopsQuery: '',
+      itineraryIds: ['bibi', 'panchakki', 'siddharth'],
+      savedPlaces: JSON.parse(localStorage.getItem('safarai_saved') || '["Bibi Ka Maqbara","Ellora Caves"]'),
+      recentSearches: JSON.parse(localStorage.getItem('safarai_recent') || '[]'),
+      lastComputedRoutes: [],
+      selectedRouteIndex: 0,
+      map: null,
+      itinMap: null,
+      markersLayer: null,
+      routeLayer: null,
+      userMarker: null,
+    };
+
+    function locLabel(item) {
+      if (state.lang === 'mr' && item.mr) return item.mr;
+      if (state.lang === 'hi' && item.hi) return item.hi;
+      return item.name;
+    }
+
+    function placeDesc(item) {
+      if (state.lang === 'mr') return item.descMr;
+      if (state.lang === 'hi') return item.descHi;
+      return item.descEn;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      const cls = type === 'success' ? 'bg-brand-teal text-white' : type === 'error' ? 'bg-rose-600 text-white' : 'bg-brand-navy text-white';
+      el.className = `${cls} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function confidenceBadge(label) {
+      const map = {
+        Verified: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+        Estimated: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+        'Community Reported': 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+        Simulated: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
+        Unverified: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300',
+      };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${map[label] || map.Unverified}">${label}</span>`;
+    }
+
+    function getAllLocations() {
+      const locs = [
+        ...STOPS.map(s => ({ ...s, kind: 'stop' })),
+        ...ATTRACTIONS.map(a => ({ ...a, kind: 'place' })),
+      ];
+      if (state.userCoords) {
+        locs.unshift({ id: '__user__', name: 'My Current Location', mr: 'माझे सध्याचे स्थान', hi: 'मेरा वर्तमान स्थान', lat: state.userCoords.lat, lng: state.userCoords.lng, kind: 'user', wheelchair: 'Unknown' });
+      }
+      return locs;
+    }
+
+    function findLocById(id) {
+      return getAllLocations().find(l => l.id === id);
+    }
+
+    function applyLanguage(lang) {
+      state.lang = lang;
+      localStorage.setItem('safarai_lang', lang);
+      document.documentElement.lang = lang;
+      document.getElementById('langSelect').value = lang;
+      const dict = I18N[lang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        if (dict[key]) el.textContent = dict[key];
+      });
+      populateLocationSelects(true);
+      renderExplore();
+      renderNearbyStrips();
+      renderStopsDirectory();
+      if (state.lastComputedRoutes.length) renderRoutes(state.lastComputedRoutes);
+    }
+
+    function initMainMap() {
+      state.map = L.map('mainMap').setView([19.8762, 75.3433], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 18 }).addTo(state.map);
+      state.markersLayer = L.layerGroup().addTo(state.map);
+      state.routeLayer = L.layerGroup().addTo(state.map);
+      renderMapMarkers('all');
+    }
+
+    function renderMapMarkers(filter = 'all') {
+      if (!state.markersLayer) return;
+      state.markersLayer.clearLayers();
+      const iconFor = (color, size = 12) => L.divIcon({
+        className: '',
+        html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>`,
+        iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+      });
+
+      if (filter === 'all' || filter === 'stops') {
+        STOPS.forEach(s => {
+          const dist = state.userCoords ? ` • ${haversineKm(state.userCoords.lat, state.userCoords.lng, s.lat, s.lng).toFixed(1)} km` : '';
+          L.marker([s.lat, s.lng], { icon: iconFor('#f59e0b', 13) })
+            .bindPopup(`<div class="text-xs space-y-1"><strong>${locLabel(s)}</strong><div class="text-slate-500">Bus Stop${dist}</div><div>${s.facilities}</div><div>${confidenceBadge(s.wheelchair)}</div></div>`)
+            .addTo(state.markersLayer);
+        });
+      }
+      if (filter === 'all' || filter === 'places') {
+        ATTRACTIONS.forEach(a => {
+          const dist = state.userCoords ? ` • ${haversineKm(state.userCoords.lat, state.userCoords.lng, a.lat, a.lng).toFixed(1)} km` : '';
+          const wrap = document.createElement('div');
+          wrap.className = 'text-xs space-y-1';
+          wrap.innerHTML = `<strong>${locLabel(a)}</strong><div class="text-slate-500">${a.category}${dist}</div><div>${a.fee}</div>`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mt-1 px-2 py-1 rounded bg-blue-600 text-white text-[11px] font-semibold';
+          btn.textContent = 'Get Directions';
+          btn.addEventListener('click', () => window.setPlannerDest(a.id));
+          wrap.appendChild(btn);
+          L.marker([a.lat, a.lng], { icon: iconFor('#14B8A6', 14) }).bindPopup(wrap).addTo(state.markersLayer);
+        });
+      }
+    }
+
+    function formatManeuver(step) {
+      const m = step.maneuver || {};
+      const type = m.type || 'continue';
+      const mod = m.modifier ? ` ${m.modifier}` : '';
+      const road = step.name ? ` onto <strong>${step.name}</strong>` : '';
+      if (type === 'depart') return `Start${road}`;
+      if (type === 'arrive') return `Arrive at your destination`;
+      if (type === 'turn') return `Turn${mod}${road}`;
+      if (type === 'roundabout') return `Enter roundabout${m.exit ? ` (exit ${m.exit})` : ''}${road}`;
+      return `Continue${mod}${road}`;
+    }
+
+    function showNearbyBusStopsForPickup(origin) {
+      const box = document.getElementById('pickupNearbyStopsList');
+      if (!box || !origin) return;
+
+      const nearest = [...STOPS]
+        .map(s => ({ ...s, distKm: haversineKm(origin.lat, origin.lng, s.lat, s.lng) }))
+        .sort((a, b) => a.distKm - b.distKm)
+        .slice(0, 3);
+
+      nearest.forEach((s, idx) => {
+        L.marker([s.lat, s.lng], {
+          icon: L.divIcon({
+            className: '',
+            html: `<div style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;background:#F59E0B;color:#fff;font-size:10px;font-weight:700;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);transform:translate(-50%,-100%);">Bus ${idx + 1}</div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+          }),
+        }).bindPopup(`<strong>${locLabel(s)}</strong><br>${s.distKm.toFixed(2)} km from pickup<br>${s.facilities}`).addTo(state.routeLayer);
+      });
+
+      box.innerHTML = nearest.map(s => `
+        <button type="button" onclick="window.setPlannerDest('${s.id}')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-700 text-[11px] font-semibold hover:border-brand-blue transition">
+          ${locLabel(s)} <span class="text-slate-400">(${s.distKm.toFixed(1)} km)</span>
+        </button>
+      `).join('');
+    }
+
+    async function drawRouteOnMap(route) {
+      if (!state.routeLayer || !state.map) return;
+      state.routeLayer.clearLayers();
+
+      const origin = route.waypoints[0];
+      const dest = route.waypoints[route.waypoints.length - 1];
+      const panel = document.getElementById('mapDirectionsPanel');
+      const summaryEl = document.getElementById('osrmSummary');
+      const stepsEl = document.getElementById('osrmStepsList');
+
+      panel.classList.remove('hidden');
+      summaryEl.textContent = 'Finding best road route...';
+      stepsEl.innerHTML = '';
+
+      showNearbyBusStopsForPickup(origin);
+
+      L.marker([origin.lat, origin.lng], {
+        icon: L.divIcon({ className: '', html: `<div style="width:16px;height:16px;border-radius:9999px;background:#2563EB;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }),
+      }).bindPopup(`<strong>Pickup:</strong> ${locLabel(origin)}`).addTo(state.routeLayer);
+
+      L.marker([dest.lat, dest.lng], {
+        icon: L.divIcon({ className: '', html: `<div style="width:16px;height:16px;border-radius:9999px;background:#F43F5E;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }),
+      }).bindPopup(`<strong>Destination:</strong> ${locLabel(dest)}`).addTo(state.routeLayer);
+
+      const profile = route.mode === 'Walk' ? 'foot' : 'driving';
+      const osrmUrl = `https://router.project-osrm.org/route/v1/${profile}/${origin.lng},${origin.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson&steps=true`;
+
+      try {
+        const res = await fetch(osrmUrl);
+        const data = await res.json();
+        if (data.code !== 'Ok' || !data.routes?.length) throw new Error('No OSRM route');
+
+        const osrmRoute = data.routes[0];
+        const coords = osrmRoute.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+
+        const roadLine = L.polyline(coords, {
+          color: route.mode === 'Walk' ? '#14B8A6' : '#2563EB',
+          weight: 6,
+          opacity: 0.9,
+          dashArray: route.mode === 'Walk' ? '8, 10' : null,
+        }).addTo(state.routeLayer);
+
+        state.map.fitBounds(roadLine.getBounds(), { padding: [40, 40] });
+
+        const km = (osrmRoute.distance / 1000).toFixed(1);
+        const mins = Math.max(1, Math.round(osrmRoute.duration / 60));
+        summaryEl.textContent = `${km} km • ${mins} min (${route.mode})`;
+
+        const steps = osrmRoute.legs?.[0]?.steps || [];
+        stepsEl.innerHTML = steps.map(st => {
+          const d = st.distance >= 1000 ? `${(st.distance / 1000).toFixed(1)} km` : `${Math.round(st.distance)} m`;
+          return `<li class="pt-1.5 flex items-center justify-between gap-2"><span>${formatManeuver(st)}</span><span class="text-slate-400 shrink-0">${d}</span></li>`;
+        }).join('');
+      } catch (err) {
+        const fallbackCoords = route.waypoints.map(w => [w.lat, w.lng]);
+        const line = L.polyline(fallbackCoords, { color: '#2563EB', weight: 5, opacity: 0.85, dashArray: '6, 8' }).addTo(state.routeLayer);
+        state.map.fitBounds(line.getBounds(), { padding: [40, 40] });
+        summaryEl.textContent = `${route.distanceKm} km • ${route.timeMin} min (Offline estimate)`;
+      }
+
+      lucide.createIcons();
+    }
+
+    function handleCurrentLocation() {
+      const status = document.getElementById('geoStatus');
+      status.classList.remove('hidden');
+      if (!navigator.geolocation) {
+        status.className = 'text-[11px] text-rose-500 flex items-center gap-1 mt-1';
+        status.textContent = 'Geolocation is not supported by your browser.';
+        return;
+      }
+      status.className = 'text-[11px] text-brand-blue flex items-center gap-1 mt-1';
+      status.textContent = 'Requesting your real GPS location...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          status.className = 'text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1';
+          status.textContent = `Located: ${state.userCoords.lat.toFixed(4)}, ${state.userCoords.lng.toFixed(4)} (GPS)`;
+          populateLocationSelects(false);
+          document.getElementById('originSelect').value = '__user__';
+          if (state.userMarker) state.map.removeLayer(state.userMarker);
+          state.userMarker = L.marker([state.userCoords.lat, state.userCoords.lng], {
+            icon: L.divIcon({ className: '', html: '<div class="user-loc-pulse"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }),
+          }).bindPopup('<strong>Your Current Location</strong>').addTo(state.map);
+          state.map.setView([state.userCoords.lat, state.userCoords.lng], 13);
+          renderMapMarkers('all');
+          renderNearbyStrips();
+          runJourneySearch();
+          showToast('Current location detected!', 'success');
+        },
+        (err) => {
+          status.className = 'text-[11px] text-rose-500 flex items-center gap-1 mt-1';
+          status.textContent = `Location denied/unavailable (${err.message}).`;
+          showToast('Could not access GPS location', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function computeRoutes(originId, destId) {
+      const origin = findLocById(originId), dest = findLocById(destId);
+      if (!origin || !dest || origin.id === dest.id) return [];
+      const rawDistKm = haversineKm(origin.lat, origin.lng, dest.lat, dest.lng);
+      const roadKm = Math.max(0.8, rawDistKm * 1.28);
+      const candidates = STOPS.filter(s => s.id !== origin.id && s.id !== dest.id)
+        .map(s => ({ ...s, detour: haversineKm(origin.lat, origin.lng, s.lat, s.lng) + haversineKm(s.lat, s.lng, dest.lat, dest.lng) - rawDistKm }))
+        .sort((a, b) => a.detour - b.detour).slice(0, 2);
+
+      const allowedModes = Array.from(document.querySelectorAll('input[name="mode"]:checked')).map(c => c.value);
+      const wheelchairReq = document.getElementById('accWheelchair').checked;
+      const elderlyReq = document.getElementById('accElderly').checked;
+      const minWalkReq = document.getElementById('accMinWalk').checked;
+      const maxWalk = parseFloat(document.getElementById('maxWalk').value) || 2.5;
+      const maxBudget = parseFloat(document.getElementById('maxBudget').value) || 500;
+
+      const options = [];
+      if (allowedModes.includes('bus') || allowedModes.length === 0) {
+        const stopA = candidates[0] || STOPS[0], stopB = candidates[1] || STOPS[2];
+        const walkKm = Number(Math.min(1.8, Math.max(0.4, roadKm * 0.08)).toFixed(1));
+        const fare = Math.max(10, Math.round(10 + roadKm * 2.2));
+        const timeMin = Math.round(10 + roadKm * 3.1 + 8);
+        const accessStatus = (stopA.wheelchair === 'Verified' && dest.wheelchair === 'Verified') ? 'Verified' : 'Community Reported';
+        options.push({
+          id: 'opt-bus', label: 'City Bus + Walk', mode: 'Bus', icon: 'bus', distanceKm: Number(roadKm.toFixed(1)),
+          timeMin, fare, walkKm, transfers: 1, accessStatus, confidence: 'Simulated', waypoints: [origin, stopA, stopB, dest],
+          steps: [
+            { type: 'Walk', text: `Walk ${(walkKm * 0.6).toFixed(1)} km from ${locLabel(origin)} to ${locLabel(stopA)}`, time: `${Math.ceil(walkKm * 7)} min` },
+            { type: 'Bus', text: `Board simulated City/MSRTC Bus at ${locLabel(stopA)} (via ${locLabel(stopB)})`, time: `${Math.max(5, timeMin - 12)} min` },
+            { type: 'Walk', text: `Alight at ${locLabel(stopB)} and walk ${(walkKm * 0.4).toFixed(1)} km to ${locLabel(dest)}`, time: `${Math.ceil(walkKm * 5)} min` },
+          ],
+          note: 'Lowest estimated fare using public transit corridor (Demo data).',
+        });
+      }
+      if (allowedModes.includes('auto') || allowedModes.length === 0) {
+        const fare = Math.round(30 + roadKm * 15), timeMin = Math.round(5 + roadKm * 2.0);
+        options.push({
+          id: 'opt-auto', label: 'Auto-Rickshaw Direct', mode: 'Auto', icon: 'car', distanceKm: Number(roadKm.toFixed(1)),
+          timeMin, fare, walkKm: 0.1, transfers: 0, accessStatus: 'Community Reported', confidence: 'Estimated',
+          waypoints: [origin, ...(candidates[0] ? [candidates[0]] : []), dest],
+          steps: [
+            { type: 'Pickup', text: `Board auto-rickshaw directly near ${locLabel(origin)}`, time: '2 min' },
+            { type: 'Auto', text: `Direct ride via ${candidates[0] ? locLabel(candidates[0]) : 'main road'} to ${locLabel(dest)}`, time: `${Math.max(4, timeMin - 2)} min` },
+          ],
+          note: 'Door-to-door with zero transfers; ideal when minimizing walking.',
+        });
+      }
+      if (allowedModes.includes('bus') || allowedModes.includes('auto')) {
+        const verifiedHub = STOPS.find(s => s.wheelchair === 'Verified') || STOPS[0];
+        const fare = Math.round(25 + roadKm * 4.5), timeMin = Math.round(12 + roadKm * 2.8);
+        options.push({
+          id: 'opt-access', label: 'Accessible Hub Connect', mode: 'Bus + Auto', icon: 'accessibility', distanceKm: Number((roadKm + 0.5).toFixed(1)),
+          timeMin, fare, walkKm: 0.2, transfers: 1, accessStatus: verifiedHub.wheelchair, confidence: 'Verified', waypoints: [origin, verifiedHub, dest],
+          steps: [
+            { type: 'Auto', text: `Step-free drop from ${locLabel(origin)} to ${locLabel(verifiedHub)} (${verifiedHub.facilities})`, time: '6 min' },
+            { type: 'Bus', text: `Low-floor/accessible corridor transfer to ${locLabel(dest)}`, time: `${Math.max(6, timeMin - 6)} min` },
+          ],
+          note: 'Routes via verified accessible hub with ramps and seating.',
+        });
+      }
+      if ((allowedModes.includes('walk') && roadKm <= 6) || options.length < 3) {
+        const timeMin = Math.round(roadKm * 12.5);
+        options.push({
+          id: 'opt-walk', label: 'Direct Walk (Eco)', mode: 'Walk', icon: 'footprints', distanceKm: Number(roadKm.toFixed(1)),
+          timeMin, fare: 0, walkKm: Number(roadKm.toFixed(1)), transfers: 0, accessStatus: 'Unverified', confidence: 'Estimated', waypoints: [origin, dest],
+          steps: [{ type: 'Walk', text: `Continuous walk from ${locLabel(origin)} to ${locLabel(dest)}`, time: `${timeMin} min` }],
+          note: 'Zero cost & zero emissions. Footpath continuity unverified.',
+        });
+      }
+
+      const filtered = options.filter(o => !(wheelchairReq && o.accessStatus === 'Unverified'));
+      const pool = filtered.length ? filtered : options;
+      const maxT = Math.max(...pool.map(o => o.timeMin), 1), maxC = Math.max(...pool.map(o => o.fare), 1), maxW = Math.max(...pool.map(o => o.walkKm), 0.1);
+      const wTime = 0.25, wCost = 0.25, wWalk = minWalkReq || elderlyReq ? 0.25 : 0.15, wTrans = 0.15, wAccess = wheelchairReq ? 0.30 : 0.20;
+
+      const scored = pool.map(o => {
+        const score = Math.round((((1 - o.timeMin / maxT) * wTime + (1 - o.fare / maxC) * wCost + (1 - o.walkKm / maxW) * wWalk + (1 - Math.min(1, o.transfers / 2)) * wTrans + (o.accessStatus === 'Verified' ? 1 : o.accessStatus === 'Community Reported' ? 0.6 : 0.2) * wAccess) / (wTime + wCost + wWalk + wTrans + wAccess)) * 100);
+        return { ...o, score, overBudget: o.fare > maxBudget, overWalk: o.walkKm > maxWalk };
+      });
+
+      const fastest = [...scored].sort((a, b) => a.timeMin - b.timeMin)[0];
+      const cheapest = [...scored].sort((a, b) => a.fare - b.fare)[0];
+      const accessible = [...scored].sort((a, b) => (b.accessStatus === 'Verified') - (a.accessStatus === 'Verified') || a.walkKm - b.walkKm)[0];
+      const bestOverall = [...scored].sort((a, b) => b.score - a.score)[0];
+
+      return scored.map(o => {
+        const tags = [];
+        if (o.id === bestOverall.id) tags.push({ name: 'Best Overall', cls: 'bg-brand-blue text-white' });
+        if (o.id === fastest.id) tags.push({ name: 'Fastest', cls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' });
+        if (o.id === cheapest.id) tags.push({ name: 'Cheapest', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' });
+        if (o.id === accessible.id) tags.push({ name: 'Most Accessible', cls: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300' });
+        return { ...o, tags };
+      }).sort((a, b) => b.score - a.score);
+    }
+
+    function renderRoutes(routes) {
+      const grid = document.getElementById('routeCardsGrid');
+      const meta = document.getElementById('resultsMeta');
+      const origin = findLocById(document.getElementById('originSelect').value);
+      const dest = findLocById(document.getElementById('destSelect').value);
+      meta.textContent = `${origin ? locLabel(origin) : ''} → ${dest ? locLabel(dest) : ''} • ${routes.length} options scored`;
+
+      grid.innerHTML = routes.map((r, i) => {
+        const isSelected = i === state.selectedRouteIndex;
+        return `
+          <article class="bg-white dark:bg-slate-900 rounded-2xl border ${isSelected ? 'border-brand-blue ring-2 ring-brand-blue/20' : 'border-slate-200 dark:border-slate-800'} p-4 shadow-sm space-y-3 transition">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${r.tags.map(t => `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.cls}">${t.name}</span>`).join('')}
+                ${confidenceBadge(r.confidence)}
+              </div>
+              <span class="text-xs font-extrabold text-brand-navy dark:text-white bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg">${r.score}/100</span>
+            </div>
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-brand-blue dark:text-blue-300 flex items-center justify-center shrink-0">
+                  <i data-lucide="${r.icon}" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-sm sm:text-base">${r.label}</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">${r.distanceKm} km • ${r.transfers} transfer(s) • Walk ${r.walkKm} km</p>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-base font-extrabold text-brand-blue dark:text-blue-400">${r.timeMin} min</div>
+                <div class="text-xs font-bold text-slate-700 dark:text-slate-300">₹${r.fare} ${r.overBudget ? '<span class="text-rose-500">(Over)</span>' : ''}</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-50 dark:bg-slate-800/70 rounded-xl px-3 py-2">
+              <span>Accessibility: ${confidenceBadge(r.accessStatus)}</span>
+              <button type="button" onclick="window.previewRouteOnMap(${i})" class="font-bold text-brand-blue hover:underline flex items-center gap-1">
+                <i data-lucide="map" class="w-3 h-3"></i> ${isSelected ? 'Viewing on Map' : 'Show on Map'}
+              </button>
+            </div>
+            <details ${isSelected ? 'open' : ''} class="text-xs">
+              <summary class="font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none py-1">Step-by-step route & intermediate stops</summary>
+              <ol class="mt-2 space-y-2 border-l-2 border-brand-blue/30 pl-3 ml-1">
+                ${r.steps.map(s => `<li class="flex items-start justify-between gap-2"><span><strong class="text-brand-navy dark:text-white">${s.type}:</strong> ${s.text}</span><span class="text-slate-400 shrink-0">${s.time}</span></li>`).join('')}
+              </ol>
+              <p class="mt-2 text-[11px] text-slate-500 italic">${r.note}</p>
+            </details>
+          </article>
+        `;
+      }).join('');
+      lucide.createIcons();
+      if (routes[state.selectedRouteIndex]) drawRouteOnMap(routes[state.selectedRouteIndex]);
+    }
+
+    window.previewRouteOnMap = (idx) => {
+      if (state.lastComputedRoutes[idx]) {
+        state.selectedRouteIndex = idx;
+        renderRoutes(state.lastComputedRoutes);
+        document.getElementById('mainMap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    };
+
+    function populateLocationSelects(preserve = false) {
+      const originEl = document.getElementById('originSelect'), destEl = document.getElementById('destSelect');
+      const prevO = preserve ? originEl.value : 'cbs', prevD = preserve ? destEl.value : 'bibi';
+      const locs = getAllLocations();
+      const opts = locs.map(l => `<option value="${l.id}">${locLabel(l)} (${l.kind === 'stop' ? 'Stop' : l.kind === 'user' ? 'GPS' : 'Attraction'})</option>`).join('');
+      originEl.innerHTML = opts; destEl.innerHTML = opts;
+      originEl.value = locs.some(l => l.id === prevO) ? prevO : locs[0].id;
+      destEl.value = locs.some(l => l.id === prevD) ? prevD : 'bibi';
+    }
+
+    function renderNearbyStrips() {
+      const origin = findLocById(document.getElementById('originSelect')?.value);
+      const refLat = origin ? origin.lat : (state.userCoords ? state.userCoords.lat : 19.8762);
+      const refLng = origin ? origin.lng : (state.userCoords ? state.userCoords.lng : 75.3433);
+      const sortedStops = [...STOPS].map(s => ({ ...s, d: haversineKm(refLat, refLng, s.lat, s.lng) })).sort((a, b) => a.d - b.d).slice(0, 4);
+      document.getElementById('nearbyStopsList').innerHTML = sortedStops.map(s => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 gap-2">
+          <div class="min-w-0"><div class="text-xs sm:text-sm font-bold truncate">${locLabel(s)}</div><div class="text-[11px] text-slate-500 truncate">${s.facilities}</div></div>
+          <div class="text-right shrink-0"><div class="text-xs font-bold text-brand-navy dark:text-white">${s.d.toFixed(1)} km</div>${confidenceBadge(s.wheelchair)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('popularPlacesStrip').innerHTML = ATTRACTIONS.slice(0, 4).map(a => `
+        <button type="button" onclick="window.setPlannerDest('${a.id}')" class="text-left p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand-teal bg-slate-50/70 dark:bg-slate-800/60 transition">
+          <div class="text-xs font-bold text-brand-navy dark:text-white truncate">${locLabel(a)}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${a.category} • ${a.duration}</div>
+        </button>
+      `).join('');
+    }
+
+    window.setPlannerDest = (id) => {
+      switchView('planner');
+      document.getElementById('destSelect').value = id;
+      runJourneySearch();
+    };
+
+    function renderExplore() {
+      const cats = ['All', 'Historical', 'Religious', 'Nature & Gardens', 'Museums', 'Hidden Gems'];
+      document.getElementById('exploreCategoryPills').innerHTML = cats.map(c => `
+        <button type="button" onclick="window.filterExplore('${c}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${state.selectedCategory === c ? 'bg-brand-navy text-white dark:bg-brand-blue' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">${c}</button>
+      `).join('');
+      const list = state.selectedCategory === 'All' ? ATTRACTIONS : ATTRACTIONS.filter(a => a.category === state.selectedCategory);
+      document.getElementById('itineraryBadgeCount').textContent = state.itineraryIds.length;
+      document.getElementById('exploreGrid').innerHTML = list.map(a => {
+        const inItin = state.itineraryIds.includes(a.id);
+        return `
+          <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm flex flex-col">
+            <div class="h-32 bg-gradient-to-br ${a.gradient} p-4 flex flex-col justify-between text-white">
+              <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded-full bg-black/25 backdrop-blur text-[10px] font-bold">${a.category}</span>${confidenceBadge(a.wheelchair)}</div>
+              <h3 class="font-extrabold text-base leading-tight drop-shadow">${locLabel(a)}</h3>
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3 text-xs">
+              <div class="space-y-2">
+                <p class="text-slate-600 dark:text-slate-300 leading-relaxed">${placeDesc(a)}</p>
+                <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl">
+                  <div><span class="text-slate-400 block">Duration</span><strong>${a.duration}</strong></div>
+                  <div><span class="text-slate-400 block">Entry Fee</span><strong>${a.fee}</strong></div>
+                  <div class="col-span-2"><span class="text-slate-400 block">Hours</span><strong>${a.hours}</strong></div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button type="button" onclick="window.setPlannerDest('${a.id}')" class="py-2 rounded-xl bg-brand-blue hover:bg-brand-blue-dark text-white font-bold transition">Directions</button>
+                <button type="button" onclick="window.toggleItinerary('${a.id}')" class="py-2 rounded-xl border ${inItin ? 'border-brand-teal bg-teal-50 text-brand-teal-dark dark:bg-teal-900/30 dark:text-teal-300' : 'border-slate-300 dark:border-slate-700'} font-bold transition">${inItin ? 'Added ✓' : '+ Itinerary'}</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    window.filterExplore = (cat) => { state.selectedCategory = cat; renderExplore(); };
+    window.toggleItinerary = (id) => {
+      if (state.itineraryIds.includes(id)) { state.itineraryIds = state.itineraryIds.filter(x => x !== id); showToast('Removed from itinerary'); }
+      else { state.itineraryIds.push(id); showToast('Added to itinerary!', 'success'); }
+      renderExplore(); renderItinerary();
+    };
+
+    function renderItinerary() {
+      const container = document.getElementById('itineraryTimeline');
+      const places = state.itineraryIds.map(id => ATTRACTIONS.find(a => a.id === id)).filter(Boolean);
+      if (!places.length) {
+        container.innerHTML = `<div class="p-6 text-center text-sm text-slate-500">No attractions selected. Visit <strong>Explore</strong> to add places!</div>`;
+        return;
+      }
+      const remaining = [...places], ordered = [];
+      let cur = { lat: 19.8775, lng: 75.3292 }, totalKm = 0;
+      while (remaining.length) {
+        remaining.sort((a, b) => haversineKm(cur.lat, cur.lng, a.lat, a.lng) - haversineKm(cur.lat, cur.lng, b.lat, b.lng));
+        const next = remaining.shift(), legKm = haversineKm(cur.lat, cur.lng, next.lat, next.lng) * 1.25;
+        totalKm += legKm; ordered.push({ ...next, legKm: legKm.toFixed(1) }); cur = next;
+      }
+      container.innerHTML = `
+        <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-xs flex flex-wrap justify-between gap-2 font-semibold text-brand-blue dark:text-blue-300">
+          <span>${ordered.length} Stops • ~${totalKm.toFixed(1)} km total</span>
+          <span>Est. Transport: ₹${Math.round(totalKm * 12)} (Estimated)</span>
+        </div>
+        ${ordered.map((p, i) => `
+          <div class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50">
+            <div class="w-7 h-7 rounded-full bg-brand-teal text-white font-bold text-xs flex items-center justify-center shrink-0">${i + 1}</div>
+            <div class="flex-1 min-w-0 text-xs"><div class="font-bold text-sm text-brand-navy dark:text-white">${locLabel(p)}</div><div class="text-slate-500 mt-0.5">Leg: ~${p.legKm} km • Visit: ${p.duration} • ${p.fee}</div></div>
+            <button type="button" onclick="window.toggleItinerary('${p.id}')" class="text-slate-400 hover:text-rose-500 p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+        `).join('')}
+      `;
+      lucide.createIcons();
+      if (!state.itinMap) {
+        state.itinMap = L.map('itineraryMap').setView([19.89, 75.33], 11);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OSM' }).addTo(state.itinMap);
+      }
+      state.itinMap.eachLayer(l => { if (l instanceof L.Marker || l instanceof L.Polyline) state.itinMap.removeLayer(l); });
+      const pts = ordered.map(p => [p.lat, p.lng]);
+      ordered.forEach((p, i) => L.marker([p.lat, p.lng]).bindPopup(`<strong>${i + 1}. ${locLabel(p)}</strong>`).addTo(state.itinMap));
+      if (pts.length > 1) { const line = L.polyline(pts, { color: '#14B8A6', weight: 4 }).addTo(state.itinMap); state.itinMap.fitBounds(line.getBounds(), { padding: [30, 30] }); }
+      else if (pts.length === 1) state.itinMap.setView(pts[0], 13);
+      setTimeout(() => state.itinMap.invalidateSize(), 120);
+    }
+
+    function renderTimetable() {
+      const cats = ['All', 'City Bus', 'MSRTC', 'Airport'];
+      document.getElementById('timetableFilters').innerHTML = cats.map(c => `
+        <button type="button" onclick="window.setTimetableFilter('${c}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition ${state.timetableFilter === c ? 'bg-brand-navy text-white dark:bg-brand-blue' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${c}</button>
+      `).join('');
+
+      const q = state.timetableQuery.toLowerCase();
+      const rows = BUS_TIMETABLE.filter(r =>
+        (state.timetableFilter === 'All' || r.category === state.timetableFilter) &&
+        (!q || r.no.toLowerCase().includes(q) || r.route.toLowerCase().includes(q) || r.category.toLowerCase().includes(q))
+      );
+
+      document.getElementById('timetableBody').innerHTML = rows.length
+        ? rows.map(r => `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+              <td class="px-4 py-3 font-extrabold text-brand-blue dark:text-blue-400">${r.no}</td>
+              <td class="px-4 py-3 font-semibold">${r.route}</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${r.category}</span></td>
+              <td class="px-4 py-3 whitespace-nowrap">${r.timing}</td>
+              <td class="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300">${r.freq}</td>
+              <td class="px-4 py-3 whitespace-nowrap font-bold">${r.fare}</td>
+              <td class="px-4 py-3">${confidenceBadge(r.status)}</td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No buses match your search.</td></tr>`;
+    }
+
+    window.setTimetableFilter = (cat) => { state.timetableFilter = cat; renderTimetable(); };
+
+    function renderStopsDirectory() {
+      const filters = ['All', 'Bus Stops', 'Auto Stands'];
+      document.getElementById('stopsFilters').innerHTML = filters.map(f => `
+        <button type="button" onclick="window.setStopsFilter('${f}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition ${state.stopsFilter === f ? 'bg-brand-navy text-white dark:bg-brand-blue' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${f}</button>
+      `).join('');
+
+      const q = state.stopsQuery.toLowerCase();
+      const busSec = document.getElementById('busStopsSection');
+      const autoSec = document.getElementById('autoStandsSection');
+
+      const showBus = state.stopsFilter === 'All' || state.stopsFilter === 'Bus Stops';
+      const showAuto = state.stopsFilter === 'All' || state.stopsFilter === 'Auto Stands';
+      busSec.classList.toggle('hidden', !showBus);
+      autoSec.classList.toggle('hidden', !showAuto);
+
+      const filteredStops = STOPS.filter(s =>
+        !q || locLabel(s).toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.facilities.toLowerCase().includes(q)
+      );
+
+      document.getElementById('busStopsDirectory').innerHTML = filteredStops.length
+        ? filteredStops.map(s => `
+            <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between gap-3">
+              <div class="space-y-1.5">
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="font-bold text-sm text-brand-navy dark:text-white">${locLabel(s)}</h3>
+                  ${confidenceBadge(s.wheelchair)}
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">${s.facilities}</p>
+              </div>
+              <button type="button" onclick="window.setPlannerDest('${s.id}')" class="w-full py-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-brand-blue dark:text-blue-300 hover:bg-brand-blue hover:text-white text-xs font-bold transition">
+                Plan Route Here
+              </button>
+            </article>
+          `).join('')
+        : `<p class="text-sm text-slate-500 col-span-full">No bus stops match your search.</p>`;
+
+      const filteredAutos = AUTO_STANDS.filter(a =>
+        !q || locLabel(a).toLowerCase().includes(q) || a.name.toLowerCase().includes(q) || a.area.toLowerCase().includes(q) || a.landmark.toLowerCase().includes(q)
+      );
+
+      document.getElementById('autoStandsDirectory').innerHTML = filteredAutos.length
+        ? filteredAutos.map(a => `
+            <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-sm text-brand-navy dark:text-white">${locLabel(a)}</h3>
+                  <p class="text-[11px] text-slate-500">${a.area} • ${a.landmark}</p>
+                </div>
+                ${confidenceBadge(a.status)}
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl">
+                <div><span class="text-slate-400 block">Hours</span><strong>${a.hours}</strong></div>
+                <div><span class="text-slate-400 block">Fare Note</span><strong>${a.fareNote}</strong></div>
+              </div>
+            </article>
+          `).join('')
+        : `<p class="text-sm text-slate-500 col-span-full">No auto stands match your search.</p>`;
+
+      lucide.createIcons();
+    }
+
+    window.setStopsFilter = (f) => { state.stopsFilter = f; renderStopsDirectory(); };
+
+    function renderProfile() {
+      document.getElementById('savedList').innerHTML = state.savedPlaces.map(p => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-between"><span class="font-semibold text-xs sm:text-sm">${p}</span><span class="text-[11px] text-brand-teal font-semibold">Saved</span></div>`).join('');
+      document.getElementById('recentSearchesList').innerHTML = state.recentSearches.length
+        ? state.recentSearches.map(s => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs">${s}</div>`).join('')
+        : `<p class="text-xs text-slate-500">No recent searches yet. Plan a route to save it here.</p>`;
+    }
+
+    function appendChat(role, html) {
+      const log = document.getElementById('chatLog'), div = document.createElement('div');
+      div.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
+      div.innerHTML = `<div class="max-w-[85%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm leading-relaxed ${role === 'user' ? 'bg-brand-blue text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'}">${html}</div>`;
+      log.appendChild(div); log.scrollTop = log.scrollHeight;
+    }
+
+    // 🔑 PASTE YOUR API KEY INSIDE THE QUOTES BELOW
+    const GEMINI_API_KEY = 'YOUR_GEMINI_API_KEY_HERE';
+    const GEMINI_MODEL = 'gemini-2.5-flash';
+
+    function fallbackAnswer(q) {
+      const lower = q.toLowerCase();
+      if (lower.includes('bibi')) return `<strong>Bibi Ka Maqbara</strong> (Entry: ₹25, Verified). From CBS Bus Stand, bus <strong>CS-104</strong> runs every ~20 min (simulated demo fare ₹15–₹20).`;
+      if (lower.includes('timetable') || lower.includes('schedule') || lower.includes('bus')) return `Open the <strong>Bus Timetable</strong> tab to filter City Bus, MSRTC, and Airport schedules (e.g., <em>MS-EL1</em> to Ellora Caves runs 06:00 AM – 07:30 PM, simulated).`;
+      if (lower.includes('itinerary') || lower.includes('1-day')) return `Recommended <strong>1-Day Heritage Sequence</strong>: CBS Bus Stand → <strong>Bibi Ka Maqbara</strong> → <strong>Panchakki</strong> → <strong>Siddharth Garden</strong>.`;
+      if (lower.includes('ellora') || lower.includes('ajanta')) return `<strong>Ellora Caves</strong> is ~30 km with verified accessible pathways; <strong>Ajanta Caves</strong> is ~100 km away (Closed Mondays).`;
+      return `I only explain verified & labeled demo data from SafarAI 2.0. Ask about <strong>Bibi Ka Maqbara</strong>, <strong>Bus Timetable</strong>, <strong>Ellora vs Ajanta</strong>, or a <strong>1-day itinerary</strong>.`;
+    }
+
+    async function answerQuery(q) {
+      appendChat('user', q);
+
+      const log = document.getElementById('chatLog');
+      const loadingDiv = document.createElement('div');
+      loadingDiv.className = 'flex justify-start';
+      loadingDiv.innerHTML = `<div class="max-w-[85%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 text-slate-500 italic">Thinking...</div>`;
+      log.appendChild(loadingDiv);
+      log.scrollTop = log.scrollHeight;
+
+      if (!GEMINI_API_KEY || GEMINI_API_KEY === 'YOUR_GEMINI_API_KEY_HERE') {
+        loadingDiv.remove();
+        appendChat('bot', fallbackAnswer(q));
+        return;
+      }
+
+      const systemContext = `
+You are SafarAI 2.0, a concise transit and tourism assistant for Chhatrapati Sambhajinagar, Maharashtra.
+Reply in the same language as the user (English, Marathi, or Hindi).
+Use ONLY this app data and clearly note when fares/schedules are Simulated/Estimated.
+
+STOPS: ${JSON.stringify(STOPS.map(s => ({ name: s.name, facilities: s.facilities, wheelchair: s.wheelchair })))}
+AUTO_STANDS: ${JSON.stringify(AUTO_STANDS.map(a => ({ name: a.name, area: a.area, hours: a.hours, fareNote: a.fareNote })))}
+ATTRACTIONS: ${JSON.stringify(ATTRACTIONS.map(a => ({ name: a.name, category: a.category, duration: a.duration, fee: a.fee, hours: a.hours, wheelchair: a.wheelchair })))}
+BUS_TIMETABLE: ${JSON.stringify(BUS_TIMETABLE)}
+      `.trim();
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemContext }] },
+              contents: [{ role: 'user', parts: [{ text: q }] }],
+              generationConfig: { temperature: 0.4, maxOutputTokens: 350 },
+            }),
+          }
+        );
+
+        const data = await res.json();
+        loadingDiv.remove();
+
+        if (!res.ok) {
+          console.error('Gemini API error:', data);
+          appendChat('bot', fallbackAnswer(q));
+          return;
+        }
+
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || fallbackAnswer(q);
+        const formatted = text
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/\n/g, '<br/>');
+
+        appendChat('bot', formatted);
+      } catch (err) {
+        console.error('Network error:', err);
+        loadingDiv.remove();
+        appendChat('bot', fallbackAnswer(q));
+      }
+    }
+
+    function switchView(viewId) {
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`view-${viewId}`)?.classList.remove('hidden');
+      document.querySelectorAll('.desktop-nav-btn').forEach(b => {
+        const active = b.dataset.view === viewId;
+        b.className = `desktop-nav-btn nav-trigger px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 ${active ? 'bg-blue-50 text-brand-blue dark:bg-blue-900/30 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`;
+      });
+      document.querySelectorAll('.mobile-nav-btn').forEach(b => {
+        const active = b.dataset.view === viewId;
+        b.className = `mobile-nav-btn nav-trigger flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-semibold ${active ? 'text-brand-blue dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`;
+      });
+      if (viewId === 'planner' && state.map) setTimeout(() => state.map.invalidateSize(), 100);
+      if (viewId === 'itinerary') renderItinerary();
+      if (viewId === 'timetable') renderTimetable();
+      if (viewId === 'stops') renderStopsDirectory();
+      if (viewId === 'profile') renderProfile();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function runJourneySearch() {
+      const originId = document.getElementById('originSelect').value, destId = document.getElementById('destSelect').value;
+      renderNearbyStrips();
+      if (originId === destId) { showToast('Origin and Destination cannot be the same.', 'error'); return; }
+      state.selectedRouteIndex = 0;
+      const routes = computeRoutes(originId, destId);
+      state.lastComputedRoutes = routes;
+      renderRoutes(routes);
+      const o = findLocById(originId), d = findLocById(destId);
+      const label = `${locLabel(o)} → ${locLabel(d)}`;
+      state.recentSearches = [label, ...state.recentSearches.filter(x => x !== label)].slice(0, 5);
+      localStorage.setItem('safarai_recent', JSON.stringify(state.recentSearches));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (state.theme === 'dark') document.documentElement.classList.add('dark');
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        state.theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+        localStorage.setItem('safarai_theme', state.theme);
+      });
+      document.getElementById('langSelect').addEventListener('change', (e) => applyLanguage(e.target.value));
+      const now = new Date();
+      document.getElementById('travelDate').value = now.toISOString().split('T')[0];
+      document.getElementById('travelTime').value = now.toTimeString().slice(0, 5);
+      document.querySelectorAll('.nav-trigger').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+      document.querySelectorAll('.map-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.map-filter-btn').forEach(b => { b.className = 'map-filter-btn px-2.5 py-1 rounded-full font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'; });
+          btn.className = 'map-filter-btn px-2.5 py-1 rounded-full font-semibold bg-brand-navy text-white dark:bg-brand-blue';
+          renderMapMarkers(btn.dataset.mapFilter);
+        });
+      });
+      document.getElementById('useLocationBtn').addEventListener('click', handleCurrentLocation);
+      document.getElementById('originSelect').addEventListener('change', () => runJourneySearch());
+      document.getElementById('destSelect').addEventListener('change', () => runJourneySearch());
+      document.getElementById('toggleStepsBtn').addEventListener('click', (e) => {
+        const list = document.getElementById('osrmStepsList');
+        const hidden = list.classList.toggle('hidden');
+        e.target.textContent = hidden ? 'Show Steps' : 'Hide Steps';
+      });
+      document.getElementById('swapBtn').addEventListener('click', () => {
+        const o = document.getElementById('originSelect'), d = document.getElementById('destSelect');
+        [o.value, d.value] = [d.value, o.value];
+        runJourneySearch();
+      });
+      document.getElementById('journeyForm').addEventListener('submit', (e) => { e.preventDefault(); runJourneySearch(); });
+      document.getElementById('generateItinBtn').addEventListener('click', () => { renderItinerary(); showToast('Itinerary optimized by distance!', 'success'); });
+      document.getElementById('clearItinBtn').addEventListener('click', () => { state.itineraryIds = []; renderItinerary(); renderExplore(); });
+      document.getElementById('timetableSearch').addEventListener('input', (e) => { state.timetableQuery = e.target.value; renderTimetable(); });
+      document.getElementById('stopsSearch').addEventListener('input', (e) => { state.stopsQuery = e.target.value; renderStopsDirectory(); });
+      appendChat('bot', 'Namaste! I am <strong>SafarAI 2.0</strong>. Ask me about Chhatrapati Sambhajinagar tourist spots, bus timetables, fares, or a 1-day heritage itinerary.');
+      document.querySelectorAll('.ai-prompt-chip').forEach(chip => chip.addEventListener('click', () => answerQuery(chip.textContent)));
+      document.getElementById('chatForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('chatInput');
+        if (inp.value.trim()) { answerQuery(inp.value.trim()); inp.value = ''; }
+      });
+      document.getElementById('feedbackForm').addEventListener('submit', (e) => { e.preventDefault(); e.target.reset(); showToast('Thank you for your feedback!', 'success'); });
+
+      populateLocationSelects(false);
+      initMainMap();
+      applyLanguage(state.lang);
+      renderTimetable();
+      renderStopsDirectory();
+      renderProfile();
+      switchView('planner');
+      runJourneySearch();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
